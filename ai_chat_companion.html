@@ -1,0 +1,159 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+#chat-wrap { display: flex; flex-direction: column; height: 560px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; }
+#chat-header { padding: 14px 18px; border-bottom: 0.5px solid var(--color-border-tertiary); display: flex; align-items: center; gap: 10px; background: var(--color-background-secondary); }
+#avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #CECBF6, #9FE1CB); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+#header-info { flex: 1; }
+#header-name { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+#header-status { font-size: 12px; color: var(--color-text-secondary); display: flex; align-items: center; gap: 5px; }
+#status-dot { width: 7px; height: 7px; border-radius: 50%; background: #1D9E75; display: inline-block; }
+#messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+#messages::-webkit-scrollbar { width: 4px; }
+#messages::-webkit-scrollbar-track { background: transparent; }
+#messages::-webkit-scrollbar-thumb { background: var(--color-border-secondary); border-radius: 4px; }
+.msg { display: flex; flex-direction: column; max-width: 78%; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.ai { align-self: flex-start; align-items: flex-start; }
+.bubble { padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.6; color: var(--color-text-primary); }
+.user .bubble { background: #7F77DD; color: #fff; border-bottom-right-radius: 4px; }
+.ai .bubble { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-bottom-left-radius: 4px; }
+.msg-time { font-size: 11px; color: var(--color-text-tertiary); margin-top: 3px; padding: 0 4px; }
+.typing-indicator { display: flex; gap: 4px; align-items: center; padding: 12px 16px; }
+.typing-indicator span { width: 7px; height: 7px; background: var(--color-text-tertiary); border-radius: 50%; animation: bounce 1.2s infinite; }
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+#input-area { padding: 12px 14px; border-top: 0.5px solid var(--color-border-tertiary); display: flex; align-items: flex-end; gap: 10px; background: var(--color-background-primary); }
+#user-input { flex: 1; resize: none; border: 0.5px solid var(--color-border-secondary); border-radius: 20px; padding: 9px 14px; font-size: 14px; font-family: var(--font-sans); color: var(--color-text-primary); background: var(--color-background-secondary); outline: none; max-height: 100px; line-height: 1.5; transition: border-color 0.15s; }
+#user-input:focus { border-color: #7F77DD; }
+#user-input::placeholder { color: var(--color-text-tertiary); }
+#send-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: #7F77DD; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.15s, transform 0.1s; }
+#send-btn:hover { background: #534AB7; }
+#send-btn:active { transform: scale(0.93); }
+#send-btn:disabled { background: var(--color-border-tertiary); cursor: not-allowed; transform: none; }
+.system-note { align-self: center; font-size: 12px; color: var(--color-text-tertiary); background: var(--color-background-secondary); padding: 4px 12px; border-radius: 20px; border: 0.5px solid var(--color-border-tertiary); }
+</style>
+
+<h2 class="sr-only">AI Chat Companion — have a natural conversation with an AI assistant</h2>
+
+<div id="chat-wrap">
+  <div id="chat-header">
+    <div id="avatar">🤖</div>
+    <div id="header-info">
+      <div id="header-name">Aria</div>
+      <div id="header-status"><span id="status-dot"></span><span id="status-text">Online</span></div>
+    </div>
+  </div>
+  <div id="messages">
+    <div class="system-note">Start of conversation</div>
+    <div class="msg ai">
+      <div class="bubble">Hey there! I'm Aria, your AI companion. I'm here to chat, help you think through ideas, answer questions, or just have a good conversation. What's on your mind? 😊</div>
+      <div class="msg-time">just now</div>
+    </div>
+  </div>
+  <div id="input-area">
+    <textarea id="user-input" rows="1" placeholder="Type a message..."></textarea>
+    <button id="send-btn" aria-label="Send message">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('user-input');
+const sendBtn = document.getElementById('send-btn');
+const statusText = document.getElementById('status-text');
+const statusDot = document.getElementById('status-dot');
+
+const history = [];
+
+const systemPrompt = `You are Aria, a warm and natural AI companion. You talk like a real person — conversational, engaging, genuine. You use natural language, vary your sentence lengths, and respond to the emotional tone of the conversation. You're curious, thoughtful, and friendly without being over the top. Keep responses concise and natural, like texting or a real chat — usually 1-4 sentences unless something needs more. Never mention that you are Claude or made by Anthropic; you are Aria.`;
+
+function getTime() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function addMessage(role, text) {
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = getTime();
+  div.appendChild(bubble);
+  div.appendChild(time);
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return bubble;
+}
+
+function showTyping() {
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = 'typing-msg';
+  div.innerHTML = `<div class="bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>`;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-msg');
+  if (el) el.remove();
+}
+
+function setStatus(text, online) {
+  statusText.textContent = text;
+  statusDot.style.background = online ? '#1D9E75' : '#EF9F27';
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  sendBtn.disabled = true;
+  addMessage('user', text);
+  history.push({ role: 'user', content: text });
+  showTyping();
+  setStatus('Typing...', false);
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: history
+      })
+    });
+    const data = await res.json();
+    hideTyping();
+    const reply = data.content?.map(b => b.text || '').join('') || "Hmm, I didn't quite catch that. Could you try again?";
+    history.push({ role: 'assistant', content: reply });
+    addMessage('ai', reply);
+    setStatus('Online', true);
+  } catch (e) {
+    hideTyping();
+    addMessage('ai', "Oops, something went wrong on my end. Give it another try?");
+    setStatus('Online', true);
+  }
+  sendBtn.disabled = false;
+  inputEl.focus();
+}
+
+sendBtn.addEventListener('click', sendMessage);
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 100) + 'px';
+});
+inputEl.focus();
+</script>
